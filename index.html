@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>我的AI漫剧视频网站</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 引入图标库 -->
+  <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+</head>
+<body class="bg-gray-50 min-h-screen">
+  <!-- 顶部导航 -->
+  <header class="bg-blue-600 text-white py-4 shadow-md">
+    <div class="max-w-6xl mx-auto px-4 flex justify-between items-center">
+      <h1 class="text-xl md:text-2xl font-bold flex items-center">
+        <i class="fa fa-play-circle mr-2"></i>我的AI漫剧视频库
+      </h1>
+      <div class="text-sm">
+        <span id="storageInfo" class="bg-blue-700 px-2 py-1 rounded">存储空间: 0/50MB</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主要内容 -->
+  <main class="max-w-6xl mx-auto p-4 py-8">
+    <!-- 上传区域 -->
+    <section class="mb-8 bg-white p-6 rounded-lg shadow-sm">
+      <h2 class="text-lg font-semibold mb-4 flex items-center">
+        <i class="fa fa-upload mr-2 text-blue-600"></i>添加视频
+      </h2>
+      
+      <!-- 本地文件上传 -->
+      <div class="mb-4">
+        <label class="block text-sm font-medium text-gray-700 mb-2">方式1：上传本地视频（≤50MB）</label>
+        <div class="flex flex-col md:flex-row gap-3">
+          <input 
+            type="file" 
+            id="localVideoUpload" 
+            accept="video/*"
+            class="block w-full text-sm border border-gray-300 rounded p-2 bg-white"
+          >
+          <button 
+            onclick="uploadLocalVideo()" 
+            class="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 transition flex items-center justify-center"
+          >
+            <i class="fa fa-plus mr-1"></i> 上传
+          </button>
+        </div>
+        <p class="text-xs text-gray-500 mt-1">支持MP4、MOV、WEBM等格式，建议压缩后上传</p>
+      </div>
+
+      <!-- 视频链接添加 -->
+      <div class="mb-0">
+        <label class="block text-sm font-medium text-gray-700 mb-2">方式2：添加视频外链（推荐大视频）</label>
+        <div class="flex flex-col md:flex-row gap-3">
+          <input 
+            type="text" 
+            id="videoUrlInput" 
+            placeholder="输入视频直链（如阿里云盘、B站、腾讯云等外链）"
+            class="block w-full text-sm border border-gray-300 rounded p-2 bg-white"
+          >
+          <input 
+            type="text" 
+            id="videoNameInput" 
+            placeholder="视频名称"
+            class="block w-full text-sm border border-gray-300 rounded p-2 bg-white md:w-48"
+          >
+          <button 
+            onclick="addVideoByUrl()" 
+            class="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 transition flex items-center justify-center"
+          >
+            <i class="fa fa-link mr-1"></i> 添加
+          </button>
+        </div>
+        <p class="text-xs text-gray-500 mt-1">支持格式：MP4、FLV、M3U8（需浏览器支持）</p>
+      </div>
+    </section>
+
+    <!-- 视频列表 -->
+    <section class="mb-8">
+      <h2 class="text-lg font-semibold mb-4 flex items-center">
+        <i class="fa fa-film mr-2 text-blue-600"></i>我的视频列表
+      </h2>
+      <div id="videoList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <!-- 空状态提示 -->
+        <div id="emptyState" class="col-span-full text-center py-12 text-gray-500">
+          <i class="fa fa-folder-open-o text-4xl mb-2"></i>
+          <p>暂无视频，点击上方添加视频吧</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 播放区域 -->
+    <section id="playerArea" class="bg-white p-6 rounded-lg shadow-sm hidden">
+      <div class="flex justify-between items-center mb-4">
+        <h2 class="text-xl font-semibold" id="currentTitle">视频标题</h2>
+        <span id="progressIndicator" class="text-sm text-gray-500">上次播放至：00:00</span>
+      </div>
+      
+      <div class="relative aspect-video bg-black rounded mb-4 overflow-hidden">
+        <video 
+          id="videoPlayer" 
+          class="w-full h-full object-contain"
+          controls
+          preload="metadata"
+        >
+          您的浏览器不支持HTML5视频播放
+        </video>
+        <!-- 加载中提示 -->
+        <div id="loadingIndicator" class="absolute inset-0 flex items-center justify-center text-white hidden">
+          <i class="fa fa-spinner fa-spin text-3xl"></i>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-2">
+        <button onclick="saveCurrentProgress()" class="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 transition flex items-center">
+          <i class="fa fa-save mr-1"></i> 保存进度
+        </button>
+        <button onclick="clearCurrentProgress()" class="bg-orange-500 text-white px-4 py-2 rounded hover:bg-orange-600 transition flex items-center">
+          <i class="fa fa-undo mr-1"></i> 重置进度
+        </button>
+        <button onclick="closePlayer()" class="bg-gray-500 text-white px-4 py-2 rounded hover:bg-gray-600 transition flex items-center ml-auto">
+          <i class="fa fa-times mr-1"></i> 关闭播放
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- 页脚 -->
+  <footer class="bg-gray-800 text-white py-4 mt-12">
+    <div class="max-w-6xl mx-auto px-4 text-center text-sm">
+      <p>我的AI漫剧视频库 © 2026 | 本网站仅用于个人学习使用</p>
+    </div>
+  </footer>
+
+  <script>
+    // 全局变量
+    let currentPlayingVideoId = null;
+    const MAX_STORAGE_SIZE = 50 * 1024 * 1024; // 50MB 存储限制
+
+    // =============================================
+    // 初始化
+    // =============================================
+    document.addEventListener('DOMContentLoaded', function() {
+      renderVideoList();
+      updateStorageInfo();
+      
+      // 监听视频播放进度，自动保存（每30秒）
+      const player = document.getElementById('videoPlayer');
+      player.addEventListener('timeupdate', function() {
+        if (currentPlayingVideoId && player.currentTime % 30 < 1) {
+          saveProgress(currentPlayingVideoId, player.currentTime, false);
+        }
+      });
+
+      // 监听视频加载状态
+      player.addEventListener('waiting', () => {
+        document.getElementById('loadingIndicator').classList.remove('hidden');
+      });
+      player.addEventListener('playing', () => {
+        document.getElementById('loadingIndicator').classList.add('hidden');
+      });
+    });
+
+    // =============================================
+    // 工具函数
+    // =============================================
+    // 格式化时间（秒 -> 分:秒）
+    function formatTime(seconds) {
+      if (isNaN(seconds)) return '00:00';
+      const mins = Math.floor(seconds / 60);
+      const secs = Math.floor(seconds % 60);
+      return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    }
+
+    // 格式化文件大小
+    function formatFileSize(bytes) {
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / 1048576).toFixed(1) + ' MB';
+    }
+
+    // 更新存储信息
+    function updateStorageInfo() {
+      const videos = JSON.parse(localStorage.getItem('onlineVideos') || '[]');
+      const totalSize = videos.reduce((sum, video) => sum + (video.size || 0), 0);
+      document.getElementById('storageInfo').textContent = 
+        `存储空间: ${formatFileSize(totalSize)}/${formatFileSize(MAX_STORAGE_SIZE)}`;
+    }
+
+    // =============================================
+    // 1. 视频上传/添加功能
+    // =============================================
+    // 上传本地视频（Base64存储）
+    function uploadLocalVideo() {
+      const fileInput = document.getElementById('localVideoUpload');
+      const file = fileInput.files[0];
+      
+      if (!file) {
+        alert('请先选择要上传的视频文件！');
+        return;
+      }
+
+      // 检查文件大小
+      if (file.size > MAX_STORAGE_SIZE) {
+        alert(`文件过大！最大支持${formatFileSize(MAX_STORAGE_SIZE)}，当前文件${formatFileSize(file.size)}`);
+        alert('建议使用"添加视频外链"功能添加大视频');
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        // 创建视频对象
+        const video = {
+          id: 'local_' + Date.now(),
+          name: file.name,
+          url: e.target.result, // Base64 数据
+          size: file.size,
+          type: 'local',
+          createTime: new Date().toLocaleString()
+        };
+
+        // 保存到本地存储
+        const videos = JSON.parse(localStorage.getItem('onlineVideos') || '[]');
+        videos.unshift(video);
+        localStorage.setItem('onlineVideos', JSON.stringify(videos));
+
+        // 更新UI
+        renderVideoList();
+        updateStorageInfo();
+        fileInput.value = ''; // 清空输入
+        alert(`视频 "${file.name}" 上传成功！`);
+      };
+
+      reader.onerror = function() {
+        alert('文件读取失败，请重试！');
+      };
+
+      // 读取为Base64
+      reader.readAsDataURL(file);
+    }
+
+    // 通过URL添加视频
+    function addVideoByUrl() {
+      const urlInput = document.getElementById('videoUrlInput');
+      const nameInput = document.getElementById('videoNameInput');
+      
+      const videoUrl = urlInput.value.trim();
+      const videoName = nameInput.value.trim() || '未命名视频_' + Date.now();
+
+      if (!videoUrl) {
+        alert('请输入视频链接！');
+        return;
+      }
+
+      // 简单验证URL格式
+      if (!videoUrl.startsWith('http')) {
+        alert('请输入有效的视频链接（以http/https开头）！');
+        return;
+      }
+
+      // 创建视频对象
+      const video = {
+        id: 'url_' + Date.now(),
+        name: videoName,
+        url: videoUrl,
+        size: 0,
+        type: 'url',
+        createTime: new Date().toLocaleString()
+      };
+
+      // 保存到本地存储
+      const videos = JSON.parse(localStorage.getItem('onlineVideos') || '[]');
+      videos.unshift(video);
+      localStorage.setItem('onlineVideos', JSON.stringify(videos));
+
+      // 更新UI
+      renderVideoList();
+      updateStorageInfo();
+      urlInput.value = '';
+      nameInput.value = '';
+      alert(`视频 "${videoName}" 添加成功！`);
+    }
+
+    // =============================================
+    // 2. 渲染视频列表
+    // =============================================
+    function renderVideoList() {
+      const videos = JSON.parse(localStorage.getItem('onlineVideos') || '[]');
+      const listContainer = document.getElementById('videoList');
+      const emptyState = document.getElementById('emptyState');
+
+      // 清空列表
+      listContainer.innerHTML = '';
+
+      // 显示空状态
+      if (videos.length === 0) {
+        listContainer.appendChild(emptyState);
+        return;
+      }
+
+      // 隐藏空状态
+      emptyState.remove();
+
+      // 渲染视频卡片
+      videos.forEach(video => {
+        const progress = localStorage.getItem('video_progress_' + video.id);
+        const progressText = progress ? `上次播放：${formatTime(progress)}` : '未播放';
+        
+        const card = document.createElement('div');
+        card.className = 'bg-white rounded-lg shadow-sm overflow-hidden hover:shadow-md transition';
+        card.innerHTML = `
+          <div class="p-4">
+            <h3 class="font-medium text-gray-800 mb-2 truncate" title="${video.name}">${video.name}</h3>
+            <div class="text-xs text-gray-500 mb-3">
+              ${video.type === 'local' ? formatFileSize(video.size) : '外链视频'} · 
+              ${progressText}
+            </div>
+            <div class="flex gap-2">
+              <button onclick="playVideo('${video.id}')" 
+                class="bg-blue-600 text-white px-3 py-1 rounded text-sm hover:bg-blue-700 transition flex-1 flex items-center justify-center">
+                <i class="fa fa-play mr-1"></i> 播放
+              </button>
+              <button onclick="deleteVideo('${video.id}')" 
+                class="bg-red-500 text-white px-3 py-1 rounded text-sm hover:bg-red-600 transition">
+                <i class="fa fa-trash"></i>
+              </button>
+            </div>
+          </div>
+        `;
+        listContainer.appendChild(card);
+      });
+    }
+
+    // =============================================
+    // 3. 视频播放功能
+    // =============================================
+    function playVideo(videoId) {
+      const videos = JSON.parse(localStorage.getItem('onlineVideos') || '[]');
+      const video = videos.find(v => v.id === videoId);
+      
+      if (!video) {
+        alert('视频不存在或已被删除！');
+        return;
+      }
+
+      // 更新全局播放状态
+      currentPlayingVideoId = videoId;
+
+      // 设置播放器
+      const player = document.getElementById('videoPlayer');
+      const playerArea = document.getElementById('playerArea');
+      const titleElement = document.getElementById('currentTitle');
+      const progressIndicator = document.getElementById('progressIndicator');
+
+      // 设置视频信息
+      player.src = video.url;
+      titleElement.textContent = video.name;
+      
+      // 读取播放进度
+      const savedProgress = localStorage.getItem('video_progress_' + videoId);
+      if (savedProgress) {
+        player.currentTime = parseFloat(savedProgress);
+        progressIndicator.textContent = `上次播放至：${formatTime(savedProgress)}`;
+      } else {
+        player.currentTime = 0;
+        progressIndicator.textContent = '上次播放至：00:00';
+      }
+
+      // 显示播放区域
+      playerArea.classList.remove('hidden');
+      // 滚动到播放区域
+      playerArea.scrollIntoView({ behavior: 'smooth' });
+
+      // 自动播放（需用户交互，浏览器限制）
+      player.play().catch(err => {
+        console.log('自动播放失败，请手动点击播放:', err);
+      });
+    }
+
+    // 关闭播放器
+    function closePlayer() {
+      const player = document.getElementById('videoPlayer');
+      const playerArea = document.getElementById('playerArea');
+      
+      // 保存进度
+      if (currentPlayingVideoId) {
+        saveProgress(currentPlayingVideoId, player.currentTime);
+      }
+      
+      // 重置播放器
+      player.pause();
+      player.src = '';
+      playerArea.classList.add('hidden');
+      currentPlayingVideoId = null;
+    }
+
+    // =============================================
+    // 4. 进度管理
+    // =============================================
+    // 保存进度
+    function saveProgress(videoId, time, showAlert = true) {
+      if (!videoId || isNaN(time)) return;
+      
+      localStorage.setItem('video_progress_' + videoId, time);
+      
+      if (showAlert) {
+        alert(`进度已保存！当前播放至：${formatTime(time)}`);
+        // 更新进度显示
+        const progressIndicator = document.getElementById('progressIndicator');
+        if (progressIndicator) {
+          progressIndicator.textContent = `上次播放至：${formatTime(time)}`;
+        }
+        renderVideoList(); // 更新列表进度显示
+      }
+    }
+
+    // 保存当前播放进度
+    function saveCurrentProgress() {
+      if (!currentPlayingVideoId) {
+        alert('请先播放视频！');
+        return;
+      }
+      const player = document.getElementById('videoPlayer');
+      saveProgress(currentPlayingVideoId, player.currentTime);
+    }
+
+    // 清空当前进度
+    function clearCurrentProgress() {
+      if (!currentPlayingVideoId) {
+        alert('请先播放视频！');
+        return;
+      }
+      
+      localStorage.removeItem('video_progress_' + currentPlayingVideoId);
+      const player = document.getElementById('videoPlayer');
+      player.currentTime = 0;
+      
+      const progressIndicator = document.getElementById('progressIndicator');
+      progressIndicator.textContent = '上次播放至：00:00';
+      
+      renderVideoList();
+      alert('播放进度已重置！');
+    }
+
+    // =============================================
+    // 5. 视频删除功能
+    // =============================================
+    function deleteVideo(videoId) {
+      if (!confirm('确定要删除这个视频吗？删除后无法恢复！')) {
+        return;
+      }
+
+      // 删除视频
+      let videos = JSON.parse(localStorage.getItem('onlineVideos') || '[]');
+      videos = videos.filter(v => v.id !== videoId);
+      localStorage.setItem('onlineVideos', JSON.stringify(videos));
+
+      // 删除进度记录
+      localStorage.removeItem('video_progress_' + videoId);
+
+      // 如果删除的是正在播放的视频，关闭播放器
+      if (currentPlayingVideoId === videoId) {
+        closePlayer();
+      }
+
+      // 更新UI
+      renderVideoList();
+      updateStorageInfo();
+      alert('视频已成功删除！');
+    }
+  </script>
+</body>
+</html>
